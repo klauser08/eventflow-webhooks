@@ -60,3 +60,21 @@ test("classify and cap retry budgets", () => {
     60000,
   );
 });
+
+test("fixed backoff respects retry headers, server cap and cycle age", () => {
+  const retry = { mode: "fixed" as const, base_ms: 500 };
+  expect(policy({ reason: "network" }, 2, 4, 0, retry).delay).toBe(500);
+  expect(
+    policy({ reason: "limited", status: 429, after: "2" }, 1, 4, 0, retry)
+      .delay,
+  ).toBe(2000);
+  expect(policy({ reason: "network" }, 1, 4, 86400000, retry).state).toBe(
+    "DEAD",
+  );
+  expect(
+    policy({ reason: "network" }, 1, 4, 0, {
+      mode: "exponential",
+      base_ms: 200,
+    }).delay,
+  ).toBeLessThan(200);
+});

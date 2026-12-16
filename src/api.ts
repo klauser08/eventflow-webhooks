@@ -39,6 +39,13 @@ const text = z
 const endpoint = z.strictObject({
   url: z.string().url().max(2048),
   types: z.array(text).max(64),
+  retry: z
+    .strictObject({
+      mode: z.enum(["fixed", "exponential"]),
+      base_ms: z.number().int().min(100).max(60000),
+    })
+    .nullable()
+    .optional(),
   max_attempts: z.number().int().min(1).max(20),
 });
 const event = z.strictObject({
@@ -231,7 +238,7 @@ export async function server(worker = false) {
       );
       a.get("/endpoints", async (r) => {
         const { rows } = await db.query(
-          "select e.id,url,types,max_attempts,(select d.state from deliveries d where d.endpoint=e.id order by d.started desc limit 1) as latest from endpoints e where tenant=$1 and active order by e.id",
+          "select e.id,url,types,max_attempts,retry,(select d.state from deliveries d where d.endpoint=e.id order by d.started desc limit 1) as latest from endpoints e where tenant=$1 and active order by e.id",
           [r.tenant],
         );
         return Promise.all(
@@ -260,8 +267,16 @@ export async function server(worker = false) {
           )
             fail(409, "Endpoint limit");
           await c.query(
-            "insert into endpoints(id,tenant,url,types,max_attempts,secret) values($1,$2,$3,$4,$5,$6)",
-            [id, r.tenant, e.url, e.types, e.max_attempts, seal(secret, id)],
+            "insert into endpoints(id,tenant,url,types,max_attempts,secret,retry) values($1,$2,$3,$4,$5,$6,$7)",
+            [
+              id,
+              r.tenant,
+              e.url,
+              e.types,
+              e.max_attempts,
+              seal(secret, id),
+              e.retry,
+            ],
           );
           await c.query(
             "insert into audit(tenant,action,details) values($1,'create endpoint',$2)",
@@ -277,8 +292,15 @@ export async function server(worker = false) {
           if (
             !(
               await c.query(
-                "update endpoints set types=$3,max_attempts=$4 where tenant=$1 and id=$2 and active",
-                [r.tenant, params(r.params), e.types, e.max_attempts],
+                "update endpoints set types=$3,max_attempts=$4,retry=case when $5 then $6::jsonb else retry end where tenant=$1 and id=$2 and active",
+                [
+                  r.tenant,
+                  params(r.params),
+                  e.types,
+                  e.max_attempts,
+                  e.retry !== undefined,
+                  e.retry,
+                ],
               )
             ).rowCount
           )

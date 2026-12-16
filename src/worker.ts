@@ -143,6 +143,7 @@ export async function finish(
     job.tries,
     ep.max_attempts,
     age,
+    ep.retry,
   );
   const saved = await tx(async (c) => {
     const {

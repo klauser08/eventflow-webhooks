@@ -16,7 +16,7 @@ erDiagram
  DELIVERIES ||--o| OUTBOX : scheduled
 ```
 
-Run the migrate command against an empty dedicated public schema. The runner takes a transaction advisory lock and applies migrations/001.sql once. Drizzle runs the migration check. Parameterized pg queries express locking and batch writes. This initial release does not import existing databases or include an upgrade runner for future versions.
+Run the migrate command against an empty dedicated public schema. The runner takes a transaction advisory lock and applies migrations/001.sql once. Drizzle runs the migration check. Parameterized pg queries express locking and batch writes. Numbered upgrades run under the same lock. Version 2 adds nullable endpoint retry settings and keeps the default policy for existing rows.
 
 Composite foreign keys enforce event, destination and delivery tenant agreement. Event keys are unique per tenant. The SHA-256 fingerprint covers the event type and recursively sorted object keys. Array order matters. JSON numbers use JavaScript precision, so use strings for high-precision values. Reject ambiguous large numeric identifiers at the producer. Keys remain reserved for the lifetime of retained events. Replay keys have a separate tenant namespace and retain the sorted selection fingerprint and returned IDs.
 

@@ -12,10 +12,42 @@ type Row = {
   url: string;
   circuit: string;
   latest: string;
+  retry?: { mode: string; base_ms: number } | null;
   max_attempts: number;
   reason: string;
   kind: string;
 };
+function RetryFields({ value }: { value?: Row["retry"] }) {
+  return (
+    <>
+      <select
+        name="policy"
+        aria-label="Retry policy"
+        defaultValue={value?.mode ?? ""}
+      >
+        <option value="">Server default</option>
+        <option value="fixed">Fixed delay</option>
+        <option value="exponential">Exponential jitter</option>
+      </select>
+      <label>
+        Base ms{" "}
+        <input
+          type="number"
+          name="base"
+          min={100}
+          max={60000}
+          required
+          defaultValue={value?.base_ms ?? 1000}
+        />
+      </label>
+    </>
+  );
+}
+function readRetry(f: FormData) {
+  return f.get("policy")
+    ? { mode: f.get("policy"), base_ms: Number(f.get("base")) }
+    : null;
+}
 const tabs = ["Deliveries", "Events", "Endpoints", "Dead letters"];
 export default function Console() {
   const [key, setKey] = useState(""),
@@ -248,6 +280,7 @@ export default function Console() {
                   .map((s) => s.trim())
                   .filter(Boolean),
                 max_attempts: Number(f.get("tries")),
+                retry: readRetry(f),
               });
               setMessage("Save the signing secret now · " + x.secret);
               await load();
@@ -271,6 +304,7 @@ export default function Console() {
               max={20}
             />
           </label>
+          <RetryFields />
           <button disabled={busy}>Add endpoint</button>
         </form>
       )}
@@ -324,6 +358,31 @@ export default function Console() {
                 >
                   Edit subscription
                 </button>
+                <details>
+                  <summary>Retry policy</summary>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const retry = readRetry(new FormData(e.currentTarget));
+                      run(async () => {
+                        await api(
+                          "endpoints/" + x.id,
+                          {
+                            types: x.types,
+                            max_attempts: x.max_attempts,
+                            retry,
+                          },
+                          "PUT",
+                        );
+                        await load();
+                        setMessage("Retry policy updated");
+                      });
+                    }}
+                  >
+                    <RetryFields value={x.retry} />
+                    <button disabled={busy}>Save policy</button>
+                  </form>
+                </details>
                 <button
                   onClick={() => {
                     if (confirm("Deactivate endpoint?"))

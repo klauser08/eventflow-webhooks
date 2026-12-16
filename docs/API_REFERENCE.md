@@ -42,3 +42,7 @@ Replace /events with /v1/events, rename eventType to type, move idempotencyKey i
 ## Delivery search
 
 Use `GET /v1/deliveries?q=order&state=SUCCEEDED&offset=0`. Search matches literal substrings of event types, delivery IDs and event IDs without regard to case. Combine it with exact endpoint and event UUIDs using `endpoint` and `event`. Results stay within the authenticated tenant and return up to 50 rows per page. The Deliveries tab applies these filters on Search and resets pagination on Clear.
+
+## Retry policy
+
+Run migrations before starting updated services. Endpoint creation and updates accept `"retry":{"mode":"fixed","base_ms":1500}`. Choose fixed delay or `exponential` for full jitter up to base × 2^(attempt−1). The base is 100–60,000 ms. Retry-After can increase either delay up to the global MAX_DELAY_MS. Attempt and age budgets still apply. Omit retry on update to retain the policy or send null to restore server defaults. Changes apply on the next claim. In Endpoints, open Retry policy to edit it.

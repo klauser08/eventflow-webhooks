@@ -135,7 +135,13 @@ export async function post(
     };
   }
 }
-export function policy(r: Result, n: number, limit: number, elapsed: number) {
+export function policy(
+  r: Result,
+  n: number,
+  limit: number,
+  elapsed: number,
+  retry?: { mode: "fixed" | "exponential"; base_ms: number } | null,
+) {
   const s = r.status ?? 0;
   if (s >= 200 && s < 300)
     return { state: "SUCCEEDED", delay: 0, transient: false };
@@ -150,7 +156,13 @@ export function policy(r: Result, n: number, limit: number, elapsed: number) {
       cap,
       Math.max(
         wait || 0,
-        Math.random() * Math.min(cap, setting("BASE_MS", 1000) * 2 ** (n - 1)),
+        retry?.mode === "fixed"
+          ? retry.base_ms
+          : Math.random() *
+              Math.min(
+                cap,
+                (retry?.base_ms ?? setting("BASE_MS", 1000)) * 2 ** (n - 1),
+              ),
       ),
     ),
   );

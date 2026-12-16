@@ -226,7 +226,14 @@ test("commit, concurrent HTTP, recovery, DLQ, replay and authorization", async (
   expect(
     (await api("endpoints", { ...ep, url: "https://127.0.0.1" })).status,
   ).toBe(400);
-  const created = await api("endpoints", ep);
+  expect(
+    (await api("endpoints", { ...ep, retry: { mode: "fixed", base_ms: 0 } }))
+      .status,
+  ).toBe(400);
+  const created = await api("endpoints", {
+    ...ep,
+    retry: { mode: "fixed", base_ms: 150 },
+  });
   expect(created.status).toBe(201);
   secret = created.body.secret;
   expect(
@@ -319,6 +326,7 @@ test("commit, concurrent HTTP, recovery, DLQ, replay and authorization", async (
   ).toBe(404);
   const work = (await Promise.all([claim(d), claim(d)])).filter(Boolean);
   expect(work).toHaveLength(1);
+  expect(work[0]?.ep.retry).toEqual({ mode: "fixed", base_ms: 150 });
   await db.query(
     "update deliveries set lease=now()-interval '1 second' where id=$1",
     [d],

@@ -31,6 +31,18 @@ export async function migrate() {
     );
     if (!migration.rows[0].existing)
       await c.query(await readFile("migrations/001.sql", "utf8"));
+    for (const version of [2]) {
+      if (
+        !(await c.query("select 1 from migrations where version=$1", [version]))
+          .rowCount
+      )
+        await c.query(
+          await readFile(
+            "migrations/" + String(version).padStart(3, "0") + ".sql",
+            "utf8",
+          ),
+        );
+    }
   });
 }
 export type Client = pg.PoolClient;
