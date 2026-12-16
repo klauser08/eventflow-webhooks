@@ -23,6 +23,7 @@ export default function Console() {
     [rows, setRows] = useState<Row[]>([]),
     [stats, setStats] = useState<Row[]>([]),
     [tab, setTab] = useState(0),
+    [filters, setFilters] = useState(""),
     [offset, setOffset] = useState(0),
     [detail, setDetail] = useState<Row>(),
     [message, setMessage] = useState(""),
@@ -57,12 +58,18 @@ export default function Console() {
       setBusy(false);
     }
   }
-  async function load(i = tab, n = offset) {
+  async function load(i = tab, n = offset, query = filters) {
     const path = ["deliveries", "events", "endpoints", "deliveries"][i];
     const [list, counts] = await Promise.all([
-      api(path + "?offset=" + n + (i === 3 ? "&state=DEAD" : "")),
+      api(
+        path +
+          "?offset=" +
+          n +
+          (i === 3 ? "&state=DEAD" : i === 0 ? query : ""),
+      ),
       api("stats"),
     ]);
+    setFilters(i === 0 ? query : "");
     setTab(i);
     setOffset(n);
     setDetail(undefined);
@@ -166,6 +173,48 @@ export default function Console() {
         </button>
       </nav>
       {notice}
+      {tab === 0 && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const params = new URLSearchParams();
+            new FormData(e.currentTarget).forEach((v, k) => {
+              if (String(v).trim()) params.set(k, String(v).trim());
+            });
+            run(() => load(0, 0, "&" + params.toString()));
+          }}
+          onReset={() => run(() => load(0, 0, ""))}
+        >
+          <input
+            name="q"
+            aria-label="Search deliveries"
+            maxLength={128}
+            placeholder="Event type or part of an ID"
+          />
+          <input
+            name="endpoint"
+            aria-label="Endpoint ID"
+            placeholder="Endpoint UUID"
+          />
+          <select name="state" aria-label="Delivery state">
+            <option value="">All states</option>
+            {[
+              "PENDING",
+              "PROCESSING",
+              "RETRY_WAIT",
+              "SUCCEEDED",
+              "DEAD",
+              "CANCELLED",
+            ].map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+          <button disabled={busy}>Search</button>
+          <button type="reset" disabled={busy}>
+            Clear
+          </button>
+        </form>
+      )}
       {tab === 1 && (
         <form
           onSubmit={(e) => {

@@ -56,7 +56,18 @@ function schema(body: z.ZodType) {
 const params = (p: unknown) => z.object({ id: z.uuid() }).parse(p).id;
 const page = z.object({
   offset: z.coerce.number().int().min(0).max(10000000).default(0),
-  state: z.string().max(24).optional(),
+  state: z
+    .enum([
+      "PENDING",
+      "PROCESSING",
+      "RETRY_WAIT",
+      "SUCCEEDED",
+      "DEAD",
+      "CANCELLED",
+    ])
+    .optional(),
+  endpoint: z.uuid().optional(),
+  q: z.string().trim().max(128).optional(),
   event: z.uuid().optional(),
 });
 const ik = (h: unknown) =>
@@ -362,8 +373,10 @@ export async function server(worker = false) {
         const p = page.parse(r.query);
         return (
           await db.query(
-            `select d.id,event,endpoint,state,d.tries,d.cycle,d.started,d.due,d.finished,l.reason from deliveries d left join dead_letters l on l.delivery=d.id and l.cycle=d.cycle where tenant=$1 and ($2::text is null or state=$2) and ($3::uuid is null or event=$3) order by started desc,d.id limit 50 offset $4`,
-            [r.tenant, p.state, p.event, p.offset],
+            `select d.id,event,endpoint,state,d.tries,d.cycle,d.started,d.due,d.finished,l.reason from deliveries d join events ev on ev.id=d.event left join dead_letters l on l.delivery=d.id and l.cycle=d.cycle where d.tenant=$1 and ($2::text is null or state=$2) and ($3::uuid is null or event=$3) and ($5::uuid is null or d.endpoint=$5)
+and ($6::text is null or strpos(lower(ev.kind),lower($6))>0 or strpos(d.id::text,lower($6))>0 or strpos(d.event::text,lower($6))>0)
+order by started desc,d.id limit 50 offset $4`,
+            [r.tenant, p.state, p.event, p.offset, p.endpoint, p.q],
           )
         ).rows;
       });

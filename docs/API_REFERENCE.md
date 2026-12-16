@@ -38,3 +38,7 @@ An example first acceptance is `{"id":"7e61738c-3e59-4279-b3dc-f8012a349c12","du
 ## Migrating a client to the v1 API
 
 Replace /events with /v1/events, rename eventType to type, move idempotencyKey into the required header and read id directly from the response. Reconfigure destinations and signing secrets. Custom headers and shared admin-key overrides are intentionally unavailable. Signed bodies include event identity and type. There is no SDK compatibility layer.
+
+## Delivery search
+
+Use `GET /v1/deliveries?q=order&state=SUCCEEDED&offset=0`. Search matches literal substrings of event types, delivery IDs and event IDs without regard to case. Combine it with exact endpoint and event UUIDs using `endpoint` and `event`. Results stay within the authenticated tenant and return up to 50 rows per page. The Deliveries tab applies these filters on Search and resets pagination on Clear.

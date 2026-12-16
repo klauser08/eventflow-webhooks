@@ -51,6 +51,7 @@ header b,
   flex: 1;
 }
 button,
+select,
 input,
 textarea {
   border: 1px solid #cfdbe2;

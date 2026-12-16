@@ -304,6 +304,16 @@ test("commit, concurrent HTTP, recovery, DLQ, replay and authorization", async (
   const rows = (await api("deliveries")).body;
   expect(rows).toHaveLength(1);
   const d = rows[0].id;
+  const filter = "deliveries?q=ORD&state=PENDING&endpoint=" + created.body.id;
+  expect((await api(filter)).body[0].id).toBe(d);
+  expect((await api(filter, undefined, "k", other.apiKey)).body).toHaveLength(
+    0,
+  );
+  for (const q of [id, d.slice(0, 8)])
+    expect((await api("deliveries?q=" + q)).body).toHaveLength(1);
+  for (const q of ["q=%25", "state=DEAD", "endpoint=" + randomUUID()])
+    expect((await api("deliveries?" + q)).body).toHaveLength(0);
+  expect((await api("deliveries?state=INVALID")).status).toBe(400);
   expect(
     (await api("deliveries/" + d, undefined, "k", other.apiKey)).status,
   ).toBe(404);

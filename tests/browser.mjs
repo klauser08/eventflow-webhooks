@@ -57,6 +57,12 @@ try {
     }).toPass({ timeout: 20000 });
   }
   await drain();
+  await page.getByLabel("Search deliveries").fill("ORDER.PAID");
+  await page.getByLabel("Delivery state").selectOption("SUCCEEDED");
+  await button("Search").click();
+  await expect(page.locator(".line")).toHaveCount(2);
+  await button("Clear").click();
+  await expect(page.locator(".line")).toHaveCount(4);
   await expect(page.locator("aside")).toHaveCount(0);
   await mkdir("docs/screenshots", { recursive: true });
   await page.screenshot({
