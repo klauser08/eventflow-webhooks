@@ -1,0 +1,86 @@
+{
+  "n": 100000,
+  "workers": 2,
+  "parallel": 20,
+  "targets": 1,
+  "bytes": 256,
+  "errors": {
+    "503": 10568
+  },
+  "reasons": {
+    "Queue saturated": 10568
+  },
+  "durability": {
+    "fsync": "on",
+    "synchronous_commit": "on",
+    "full_page_writes": "on"
+  },
+  "verified": true,
+  "accepted": 89432,
+  "uniqueReceived": 89432,
+  "remaining": 0,
+  "missing": 0,
+  "undelivered": 0,
+  "maxQueue": 10000,
+  "endpointLimit": 16,
+  "received": 89432,
+  "elapsed": 504.930377606,
+  "duration": 550.246847935,
+  "peakSampledQueue": 10082,
+  "cpuMicroseconds": {
+    "user": 198310678,
+    "system": 65465324
+  },
+  "rss": 480919552,
+  "os": [
+    "linux",
+    "7.0.0-1020-azure",
+    "AMD EPYC 9V45 96-Core Processor",
+    2,
+    8317022208,
+    "v24.22.3"
+  ],
+  "acceptedPerSecond": 177.11748780895155,
+  "acknowledgments": [
+    {
+      "count": 80495,
+      "ms": [
+        111.6631509999861,
+        153.42390900000464,
+        255.46446799999103
+      ]
+    },
+    {
+      "count": 8937,
+      "ms": [
+        62.05672900000354,
+        83.60746199998539,
+        123.21888100000797
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "name": "heavy",
+      "events": "80495",
+      "deliveries": "80495",
+      "success": "80495",
+      "terminal_ms": [
+        58090.74,
+        83288.67480000001,
+        85747.97722
+      ]
+    },
+    {
+      "name": "light",
+      "events": "8937",
+      "deliveries": "8937",
+      "success": "8937",
+      "terminal_ms": [
+        58088.169,
+        83279.06259999999,
+        85741.31008
+      ]
+    }
+  ]
+}

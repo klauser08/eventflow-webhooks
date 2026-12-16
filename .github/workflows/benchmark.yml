@@ -1,0 +1,55 @@
+name: 100k delivery benchmark
+on:
+  workflow_dispatch:
+    inputs:
+      observe:
+        description: Record baseline without requiring every request to be accepted
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17
+        env: {POSTGRES_HOST_AUTH_METHOD: trust}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    env:
+      MODE: test
+      MOCK_URL: http://127.0.0.1:17489/hook
+      DATABASE_URL: postgres://postgres@127.0.0.1:5432/postgres
+      REDIS_URL: redis://127.0.0.1:6379
+      N: 100000
+      CLIENTS: 20
+      WORKERS: 2
+      TARGETS: 1
+      BYTES: 256
+      ENDPOINT_LIMIT: 16
+      MAX_QUEUE: 10000
+      DRAIN_MS: 1200000
+      REQUIRE_ALL: ${{ inputs.observe && '0' || '1' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with: {node-version: 24, cache: npm}
+      - run: npm ci
+      - name: Submit once, drain and reconcile
+        run: |
+          export MASTER_KEY="$(openssl rand -hex 32)"
+          node tests/bench.ts > result.json
+          test -s result.json
+      - if: always()
+        run: |
+          if test -s result.json; then
+            echo '~~~json' >> "$GITHUB_STEP_SUMMARY"
+            cat result.json >> "$GITHUB_STEP_SUMMARY"
+            echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+            echo "RESULT_JSON=$(jq -c . result.json)"
+          fi

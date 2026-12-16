@@ -1,0 +1,176 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f3f6f8;
+  color: #14283a;
+  font: 15px system-ui;
+}
+main {
+  max-width: 1160px;
+  margin: auto;
+  padding: 32px 5%;
+}
+.login {
+  margin: 14vh auto;
+  background: white;
+  max-width: 540px;
+  border-radius: 20px;
+  padding: 44px;
+  box-shadow: 0 20px 70px #09284412;
+}
+h1 {
+  letter-spacing: -1.5px;
+  margin-top: 38px;
+}
+p,
+small,
+code {
+  color: #526677;
+}
+b,
+a {
+  color: #09695f;
+  letter-spacing: 1px;
+}
+header,
+section,
+nav,
+form,
+.line,
+aside {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+header b,
+.line span:first-of-type {
+  flex: 1;
+}
+button,
+input,
+textarea {
+  border: 1px solid #cfdbe2;
+  border-radius: 7px;
+  padding: 10px;
+  font: inherit;
+  background: white;
+  color: inherit;
+}
+input,
+textarea {
+  min-width: 0;
+  flex: 1;
+}
+input[type="number"] {
+  max-width: 72px;
+}
+button {
+  cursor: pointer;
+}
+button:hover,
+button.active,
+form button {
+  color: white;
+  background: #09695f;
+}
+button:disabled {
+  opacity: 0.55;
+}
+article,
+.panel,
+aside,
+dialog {
+  background: white;
+  border: 1px solid #dce4ea;
+  padding: 18px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+article {
+  flex: 1;
+}
+strong {
+  display: block;
+  font-size: 30px;
+}
+article:last-child strong {
+  color: #b74432;
+}
+section {
+  margin-bottom: 34px;
+}
+.line {
+  border-bottom: 1px solid #edf1f5;
+  padding: 10px 0;
+  margin: 0;
+}
+.line:last-child {
+  border: 0;
+}
+dialog {
+  position: fixed;
+  top: 8vh;
+  width: min(92vw, 620px);
+  max-height: 84vh;
+  overflow: auto;
+  box-shadow: 0 0 0 100vw #13223666;
+}
+pre {
+  white-space: pre-wrap;
+}
+aside {
+  background: #e4f6ef;
+}
+small {
+  font-weight: 600;
+  letter-spacing: 0.6px;
+}
+
+.SUCCEEDED {
+  color: #09695f;
+  font-weight: 600;
+}
+.DEAD {
+  color: #b74432;
+  font-weight: 600;
+}
+.RETRY_WAIT {
+  color: #995500;
+}
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #46ab9c;
+}
+nav button:last-child {
+  margin-left: auto;
+}
+@media (max-width: 640px) {
+  main {
+    padding: 20px 4%;
+  }
+  .login {
+    margin: 8vh 4%;
+    padding: 24px;
+  }
+  .line span:first-of-type,
+  form input,
+  form textarea {
+    flex-basis: 100%;
+  }
+  header b {
+    flex-basis: 100%;
+  }
+  article {
+    min-width: 100px;
+    padding: 12px;
+  }
+  section,
+  nav {
+    gap: 6px;
+  }
+}

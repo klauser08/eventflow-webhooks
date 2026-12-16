@@ -1,0 +1,31 @@
+[
+  {
+    "recoveryMs": 7504.9361,
+    "requests": 2,
+    "logicalDeliveries": 1,
+    "attempts": [
+      "abandoned",
+      "HTTP 204"
+    ]
+  },
+  {
+    "recoveryMs": 7608.9202,
+    "requests": 2,
+    "logicalDeliveries": 1,
+    "attempts": [
+      "abandoned",
+      "HTTP 204"
+    ]
+  },
+  {
+    "recoveryMs": 7481.299900000002,
+    "requests": 2,
+    "logicalDeliveries": 1,
+    "attempts": [
+      "abandoned",
+      "HTTP 204"
+    ],
+    "postgres": "17.12",
+    "injection": "real publisher and fan-out process termination"
+  }
+]

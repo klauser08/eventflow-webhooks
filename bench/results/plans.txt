@@ -1,0 +1,45 @@
+Limit  (cost=0.41..16.70 rows=50 width=24) (actual time=1.492..1.543 rows=50.00 loops=1)
+  Buffers: shared hit=547
+  ->  Index Scan using dispatch on outbox  (cost=0.41..3843.07 rows=11794 width=24) (actual time=1.491..1.538 rows=50.00 loops=1)
+        Index Cond: (available <= now())
+        Filter: ((expires IS NULL) OR (expires < now()))
+        Index Searches: 1
+        Buffers: shared hit=547
+Planning:
+  Buffers: shared hit=132 read=3
+Planning Time: 1.662 ms
+Execution Time: 1.563 ms
+Limit  (cost=7658.28..7796.45 rows=50 width=24) (actual time=39.733..39.802 rows=50.00 loops=1)
+  Buffers: shared hit=6151
+  InitPlan expr_1
+    ->  Limit  (cost=7657.86..7657.86 rows=1 width=24) (actual time=39.707..39.708 rows=1.00 loops=1)
+          Buffers: shared hit=6096
+          ->  Sort  (cost=7657.86..7918.67 rows=104324 width=24) (actual time=39.706..39.706 rows=1.00 loops=1)
+                Sort Key: events_1.created DESC
+                Sort Method: top-N heapsort  Memory: 25kB
+                Buffers: shared hit=6096
+                ->  Seq Scan on events events_1  (cost=0.00..7136.24 rows=104324 width=24) (actual time=0.017..34.598 rows=106498.00 loops=1)
+                      Buffers: shared hit=6093
+  ->  Index Scan using history on events  (cost=0.42..16017.20 rows=5796 width=24) (actual time=39.733..39.798 rows=50.00 loops=1)
+        Index Cond: (tenant = (InitPlan expr_1).col1)
+        Index Searches: 1
+        Buffers: shared hit=6151
+Planning:
+  Buffers: shared hit=106
+Planning Time: 0.795 ms
+Execution Time: 39.824 ms
+Limit  (cost=0.31..194.53 rows=50 width=24) (actual time=0.285..0.370 rows=50.00 loops=1)
+  Buffers: shared hit=135
+  InitPlan expr_1
+    ->  Limit  (cost=0.00..0.03 rows=1 width=16) (actual time=0.009..0.010 rows=1.00 loops=1)
+          Buffers: shared hit=2
+          ->  Seq Scan on deliveries deliveries_1  (cost=0.00..2987.31 rows=100531 width=16) (actual time=0.009..0.009 rows=1.00 loops=1)
+                Buffers: shared hit=2
+  ->  Index Scan using outstanding on deliveries  (cost=0.28..1286.00 rows=331 width=24) (actual time=0.285..0.368 rows=50.00 loops=1)
+        Index Cond: (tenant = (InitPlan expr_1).col1)
+        Index Searches: 1
+        Buffers: shared hit=135
+Planning:
+  Buffers: shared hit=93 dirtied=1
+Planning Time: 0.885 ms
+Execution Time: 0.384 ms

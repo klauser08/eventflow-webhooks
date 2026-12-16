@@ -1,0 +1,68 @@
+{
+  "n": 1000,
+  "workers": 2,
+  "parallel": 20,
+  "targets": 1,
+  "bytes": 256,
+  "errors": {},
+  "received": 1000,
+  "elapsed": 4.0927150999999995,
+  "duration": 5.3855054,
+  "peakSampledQueue": 390,
+  "cpuMicroseconds": {
+    "user": 3953000,
+    "system": 1688000
+  },
+  "rss": 319266816,
+  "os": [
+    "win32",
+    "10.0.26300",
+    "Intel(R) Core(TM) Ultra 5 225H",
+    14,
+    16640237568,
+    "v24.22.3"
+  ],
+  "acceptedPerSecond": 244.33657744708398,
+  "acknowledgments": [
+    {
+      "count": 900,
+      "ms": [
+        84.84500000000025,
+        112.02269999999999,
+        139.89709999999968
+      ]
+    },
+    {
+      "count": 100,
+      "ms": [
+        52.53179999999975,
+        78.7337,
+        111.29779999999994
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "name": "heavy",
+      "events": "900",
+      "deliveries": "900",
+      "success": "900",
+      "terminal_ms": [
+        1475.9189999999999,
+        1826.49505,
+        1871.56083
+      ]
+    },
+    {
+      "name": "light",
+      "events": "100",
+      "deliveries": "100",
+      "success": "100",
+      "terminal_ms": [
+        1442.9635,
+        1810.66955,
+        1864.95999
+      ]
+    }
+  ]
+}

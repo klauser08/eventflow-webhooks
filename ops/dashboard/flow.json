@@ -1,0 +1,180 @@
+{
+  "title": "EventFlow · Operations",
+  "uid": "eventflow",
+  "schemaVersion": 39,
+  "refresh": "10s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "title": "Ingestion per second",
+      "id": 1,
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "flow"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum by(kind)(rate(flow_actions_total{kind=~\"accepted|duplicate\"}[2m]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Delivery outcomes per second",
+      "id": 2,
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "flow"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum by(kind)(rate(flow_actions_total{kind=~\"SUCCEEDED|DEAD|RETRY_WAIT\"}[2m]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Work outstanding",
+      "id": 3,
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "flow"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "max by(kind)(flow_status{kind=~\"queue|pending|dead\"})",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Latency p95 (seconds)",
+      "id": 4,
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "flow"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95,sum by(le,kind)(rate(flow_seconds_bucket[5m])))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Service health",
+      "id": 5,
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "flow"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "min by(instance,kind)(flow_status{kind=~\"worker|postgres|redis\"})",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Circuit and recovery changes",
+      "id": 6,
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "flow"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum by(kind)(increase(flow_actions_total{kind=~\"OPEN|HALF_OPEN|CLOSED|republished|repaired|worker_error\"}[5m]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Oldest due and mean delivery time (seconds)",
+      "id": 7,
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "flow"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "max by(kind)(flow_status{kind=~\"oldest_due_seconds|mean_e2e_seconds\"})",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Scrape health",
+      "id": 8,
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "flow"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "up",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}

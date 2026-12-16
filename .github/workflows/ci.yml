@@ -1,0 +1,70 @@
+name: EventFlow
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env: {POSTGRES_HOST_AUTH_METHOD: trust}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    env:
+      MODE: test
+      MOCK_URL: http://127.0.0.1:17489/hook
+      DATABASE_URL: postgres://postgres@127.0.0.1:5432/postgres
+      REDIS_URL: redis://127.0.0.1:6379
+      TIMEOUT_MS: 1000
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: {node-version: 24, cache: npm}
+      - run: echo "MASTER_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm run check && npm run lint
+      - run: npm test && npm run integration
+      - run: npm run build
+      - run: node tests/web.mjs
+      - run: npm audit --audit-level=high
+      - run: node setup.mjs && docker compose config --quiet
+      - if: github.event_name == 'workflow_dispatch'
+        run: npm run bench
+
+  compose:
+    runs-on: ubuntu-latest
+    needs: validate
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: {node-version: 24, cache: npm}
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node setup.mjs
+      - run: docker compose build api
+      - run: docker compose up --no-build -d --wait --wait-timeout 180 --scale worker=2
+      - name: Verify running services and versions
+        run: |
+          docker compose ps --all
+          docker compose exec -T redis redis-cli INFO server | grep '^redis_version:7\.'
+          docker compose exec -T postgres postgres --version | grep 'PostgreSQL) 17\.'
+          test "$(docker compose ps -q worker | wc -l)" -eq 2
+      - name: Exercise dashboard with real services
+        env:
+          WEB_URL: http://127.0.0.1:3000
+          MOCK_URL: http://mock:9000/hook
+        run: node --env-file=.env tests/browser.mjs
+      - name: Verify worker and API scrapes, dashboard provisioning and datasource
+        env:
+          GRAFANA_URL: http://127.0.0.1:3001
+          EXPECTED_WORKERS: "2"
+        run: node --env-file=.env tests/monitor.mjs
+      - if: failure()
+        run: docker compose ps --all && docker compose logs --tail 80 api worker web migrate prometheus grafana
+      - if: always()
+        run: docker compose down --remove-orphans

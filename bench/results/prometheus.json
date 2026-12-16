@@ -1,0 +1,46 @@
+{
+  "up": [
+    {
+      "job": "worker",
+      "up": "1"
+    },
+    {
+      "job": "api",
+      "up": "1"
+    }
+  ],
+  "panels": [
+    {
+      "title": "Ingestion per second",
+      "series": 2
+    },
+    {
+      "title": "Delivery outcomes per second",
+      "series": 1
+    },
+    {
+      "title": "Work outstanding",
+      "series": 3
+    },
+    {
+      "title": "Latency p95 (seconds)",
+      "series": 2
+    },
+    {
+      "title": "Service health",
+      "series": 5
+    },
+    {
+      "title": "Circuit and recovery changes",
+      "series": 2
+    },
+    {
+      "title": "Oldest due and mean delivery time (seconds)",
+      "series": 2
+    },
+    {
+      "title": "Scrape health",
+      "series": 2
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "n": 100000,
+  "workers": 2,
+  "parallel": 20,
+  "targets": 1,
+  "bytes": 256,
+  "errors": {},
+  "reasons": {},
+  "durability": {
+    "fsync": "on",
+    "synchronous_commit": "on",
+    "full_page_writes": "on"
+  },
+  "verified": true,
+  "admissionPauses": 1963,
+  "accepted": 100000,
+  "uniqueReceived": 100000,
+  "remaining": 0,
+  "missing": 0,
+  "undelivered": 0,
+  "maxQueue": 10000,
+  "endpointLimit": 16,
+  "received": 100000,
+  "elapsed": 498.814149112,
+  "duration": 501.86459490600004,
+  "peakSampledQueue": 1035,
+  "cpuMicroseconds": {
+    "user": 257238881,
+    "system": 44744407
+  },
+  "rss": 473034752,
+  "os": [
+    "linux",
+    "7.0.0-1018-aws",
+    "Intel(R) Xeon(R) 6975P-C",
+    2,
+    8153100288,
+    "v24.22.3"
+  ],
+  "acceptedPerSecond": 200.4754680235559,
+  "acknowledgments": [
+    {
+      "count": 90000,
+      "ms": [
+        98.5543800000014,
+        147.09005399997113,
+        171.44757499999832
+      ]
+    },
+    {
+      "count": 10000,
+      "ms": [
+        68.99149899999611,
+        129.4309540000395,
+        159.66918800002895
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "name": "heavy",
+      "events": "90000",
+      "deliveries": "90000",
+      "success": "90000",
+      "terminal_ms": [
+        5058.645,
+        5896.954500000001,
+        6072.05526
+      ]
+    },
+    {
+      "name": "light",
+      "events": "10000",
+      "deliveries": "10000",
+      "success": "10000",
+      "terminal_ms": [
+        5029.8745,
+        5866.7444,
+        6028.02005
+      ]
+    }
+  ]
+}
