@@ -114,3 +114,7 @@ Sign in to Grafana with the generated admin credentials after sending test traff
 ## Upgrading an existing database
 
 Back up PostgreSQL and stop the old services. Apply `node --env-file=.env src/main.ts migrate` with the updated code before restarting. In the console, search Deliveries by type or ID and configure [retry policies](docs/API_REFERENCE.md) under Endpoints. Rotate legacy keys to enable [expiration](docs/SECURITY.md). New keys default to 90 days.
+
+## Recovery drill
+
+The [CI recovery job](.github/workflows/ci.yml) stops real child processes during routing, publication and delivery. A second phase tests two workers rebuilding a 20-event batch after queue replacement and partial outbox loss. Use the [isolated setup](docs/TESTING.md) to reproduce it. Never run the drill against a shared database.

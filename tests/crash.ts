@@ -84,8 +84,8 @@ const healthy = async () =>
     (r) => r.ok,
     () => false,
   );
-const worker = () =>
-  launch(process.execPath, ["src/main.ts", "worker"], { PORT: "17631" });
+const worker = (port = "17631") =>
+  launch(process.execPath, ["src/main.ts", "worker"], { PORT: port });
 try {
   await migrate();
   receiver.listen(17633, "127.0.0.1");
@@ -102,13 +102,13 @@ try {
       () => false,
     ),
   );
-  const send = (path: string, body: object) =>
+  const send = (path: string, body: object, key = "crash") =>
     fetch(api + "/v1/" + path, {
       method: "POST",
       headers: {
         "x-api-key": apiKey,
         "content-type": "application/json",
-        "idempotency-key": "crash",
+        "idempotency-key": key,
       },
       body: JSON.stringify(body),
     });
@@ -207,8 +207,8 @@ try {
   await stop(w);
   await stop(r);
   const start = performance.now();
-  await cache();
-  worker();
+  const fresh = await cache();
+  const replacement = worker();
   await wait(
     async () =>
       !!(
@@ -228,11 +228,78 @@ try {
     rows.map((x) => x.result),
     ["abandoned", "HTTP 204"],
   );
+  const recoveryMs = performance.now() - start;
+  await stop(replacement);
+  // Leave committed events behind with no worker, then simulate a partial
+  // outbox loss and replace the queue. Reconcile must race safely on both workers.
+  const producer = launch(process.execPath, ["src/main.ts", "api"], {
+    PORT: "17630",
+  });
+  await wait(healthy);
+  const batch = await Promise.all(
+    Array.from({ length: 20 }, async (_, i) => {
+      const res = await send(
+        "events",
+        { type: "batch", payload: { i } },
+        "batch-" + i,
+      );
+      assert.equal(res.status, 202);
+      return ((await res.json()) as { id: string }).id;
+    }),
+  );
+  assert.equal(new Set(batch).size, 20);
+  await stop(producer);
+  await stop(fresh);
+  const lost = await db.query(
+    "delete from outbox where event=any($1::uuid[])",
+    [batch.slice(0, 10)],
+  );
+  assert.equal(lost.rowCount, 10);
+  await cache();
+  const first = worker(),
+    second = worker("17634");
+  await wait(
+    async () =>
+      (
+        await db.query(
+          "select 1 from deliveries where event=any($1::uuid[]) and state='SUCCEEDED'",
+          [batch],
+        )
+      ).rowCount === batch.length,
+    45000,
+  );
+  await stop(first);
+  await stop(second);
+  const recovered = await db.query(
+    "select id,event from deliveries where event=any($1::uuid[])",
+    [batch],
+  );
+  assert.deepEqual(new Set(recovered.rows.map((x) => x.event)), new Set(batch));
+  assert.equal(recovered.rowCount, batch.length);
+  assert.deepEqual(
+    new Set(seen.slice(2)),
+    new Set(recovered.rows.map((x) => x.id)),
+  );
+  assert.equal(seen.length, batch.length + 2);
+  assert.equal(
+    (
+      await db.query(
+        "select 1 from outbox where event=any($1::uuid[]) or delivery=any($2::uuid[])",
+        [batch, recovered.rows.map((x) => x.id)],
+      )
+    ).rowCount,
+    0,
+  );
   console.log(
     JSON.stringify({
-      recoveryMs: performance.now() - start,
-      requests: seen.length,
-      logicalDeliveries: new Set(seen).size,
+      recoveryMs,
+      batch: {
+        accepted: batch.length,
+        removed: lost.rowCount,
+        recovered: recovered.rowCount,
+      },
+      requests: seen.slice(0, 2).length,
+      logicalDeliveries: new Set(seen.slice(0, 2)).size,
       attempts: rows,
     }),
   );

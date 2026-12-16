@@ -23,7 +23,7 @@ The Vitest integration suite starts Fastify, two worker instances and a real HTT
 
 ## Crash drill
 
-Set REDIS_BIN to the absolute path of a local redis-server executable. Use an isolated database with no other workers. Ports 17630–17633 must be free. Run `node --env-file=.env.test tests/crash.ts`. The harness first checks database unavailability. It then kills the API after a committed response, the actual fan-out process during a blocked insert, the publisher after a claim and before queue publication, a worker during a hanging HTTP response and its own nonpersistent Redis process. A replacement worker must deliver the same ID and preserve both attempt records. Only child processes started by the test are terminated. The test uses a short 7.5-second lease. This is distinct from database disaster recovery.
+Set REDIS_BIN to the absolute path of a local redis-server executable. Use an isolated database with no other workers. Ports 17630–17634 must be free. Run `node --env-file=.env.test tests/crash.ts`. The harness first checks database unavailability. It then kills the API after a committed response, the actual fan-out process during a blocked insert, the publisher after a claim and before queue publication, a worker during a hanging HTTP response and its own nonpersistent Redis process. A replacement worker must deliver the same ID and preserve both attempt records. Only child processes started by the test are terminated. The test uses a short 7.5-second lease. This is distinct from database disaster recovery.
 
 ## Verification boundary
 
@@ -39,3 +39,5 @@ All commands below assume a private, disposable test environment. Point DATABASE
 - Crash. Use a separate disposable database. This drill intentionally holds table locks, kills its own test processes and pauses its own isolated Redis. It must never share the database with normal work. The test uses the real router and publisher, with PostgreSQL table locks to make the interruption repeatable.
 
 The Docker job in .github/workflows/ci.yml starts a clean stack, runs the browser flow, and checks both monitoring services. See [release evidence](VERIFICATION.md) for the Windows and GitHub results.
+
+The second phase submits 20 unique events with workers stopped. It removes 10 routing rows for these test events and replaces Redis again. Two workers must reconstruct the missing work, preserve all 20 event IDs, match 20 successful delivery IDs at the receiver and drain their outbox. The isolated recovery job runs both phases in CI.
