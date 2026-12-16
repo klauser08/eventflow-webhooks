@@ -4,6 +4,7 @@ type Row = {
   id: string;
   name: string;
   quota: number;
+  expires_at?: string | null;
   state: string;
   total: number;
   created: string;
@@ -151,12 +152,22 @@ export default function Console() {
         <b>◈ EVENTFLOW</b>
         <span>
           {tenant.name} · {tenant.quota} req/s
+          <small>
+            {tenant.expires_at
+              ? "Key expires " + new Date(tenant.expires_at).toLocaleString()
+              : "Legacy key · rotate to set expiry"}
+          </small>
         </span>
         <button
           onClick={() => {
             const name = prompt("Tenant name", tenant.name);
             if (name)
-              run(async () => setTenant(await api("tenant", { name }, "PUT")));
+              run(async () =>
+                setTenant({
+                  ...tenant,
+                  ...(await api("tenant", { name }, "PUT")),
+                }),
+              );
           }}
         >
           Rename
@@ -170,6 +181,7 @@ export default function Console() {
               run(async () => {
                 const v = await api("rotate", {});
                 setKey(v.apiKey);
+                setTenant({ ...tenant, expires_at: v.expires_at });
                 setMessage("Save the new API key now · " + v.apiKey);
               });
           }}

@@ -25,3 +25,9 @@ On success, persist the delivery ID with a unique constraint in the same transac
 Public endpoints require HTTPS on port 443. Userinfo and fragments are rejected. Validate all resolved addresses at registration and before every attempt. The client connects to one checked address with the original TLS server name and Host. It does not follow redirects or buffer response bodies. No user headers are allowed. The only exception is the exact configured mock path in MODE=test. Disable this mode for deployment. Add independent network egress controls for local routes, provider-specific infrastructure and metadata. Tests simulate alternating DNS answers, mixed private and public responses, pinned TLS connection settings and redirect rejection. Real external HTTPS delivery, a live DNS rebinding lab and an independent penetration test remain unverified.
 
 Protect the private console and ingestion gateway with an upstream unauthenticated request limit. Tenant throttling begins after key lookup. Back up database records and restrict administrative SQL. Dependency audit results are point-in-time evidence.
+
+## API key lifetime and recovery
+
+Run migrations before upgrading the API. Version 3 leaves existing keys valid without expiry until rotated. New tenants and rotations use KEY_TTL_DAYS (default 90, range 1–365) on the issuing process. POST /v1/rotate accepts a shorter lifetime. GET /v1/tenant returns expires_at. The database clock determines expiration on each request. Expired keys return HTTP 401 and cannot rotate themselves.
+
+An operator with database access can run `node --env-file=.env src/main.ts rotate-key TENANT_UUID` to replace a lost or expired key. This immediately invalidates the previous credential. Deliver the new key privately. Audit records include expiration but no plaintext credential.

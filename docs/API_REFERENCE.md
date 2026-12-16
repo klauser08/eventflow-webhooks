@@ -6,7 +6,7 @@ All /v1 routes require x-api-key. Use JSON and a 64 KiB maximum request body. PO
 |---|---|
 | GET /v1/tenant | Authenticate and return ID, name, quota and capacity |
 | PUT /v1/tenant | Rename using a name string of 1–80 characters |
-| POST /v1/rotate | Send {}. The returned apiKey immediately replaces the previous key |
+| POST /v1/rotate | Send {} or {"days":30}. The response includes apiKey and expires_at. Rotation immediately revokes the old key |
 | GET /v1/audit | Recent tenant administrative actions |
 | GET /v1/endpoints | Current subscriptions, latest delivery state and circuit state |
 | POST /v1/endpoints | URL, types array and max_attempts integer 1–20. 201 returns id and secret once |

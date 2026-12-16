@@ -9,6 +9,8 @@ import {
   hash,
   canonical,
   key,
+  rotateKey,
+  keyLifetime,
   fail,
   lock,
   tx,
@@ -81,6 +83,7 @@ const ik = (h: unknown) =>
   text.parse((h as Record<string, string>)["idempotency-key"]);
 export async function server(worker = false) {
   master();
+  keyLifetime();
   const app = Fastify({
     bodyLimit: 65536,
     logger: env.LOG === "1",
@@ -178,7 +181,7 @@ export async function server(worker = false) {
         const {
           rows: [t],
         } = await db.query(
-          "select t.id,t.quota from tenants t join api_keys k on t.id=k.tenant where k.hash=$1",
+          "select t.id,t.quota from tenants t join api_keys k on t.id=k.tenant where k.hash=$1 and (k.expires_at is null or k.expires_at>clock_timestamp())",
           [hash(k)],
         );
         if (!t) fail(401, "Invalid key");
@@ -195,7 +198,7 @@ export async function server(worker = false) {
         async (r) =>
           (
             await db.query(
-              "select id,name,quota,capacity from tenants where id=$1",
+              "select id,name,quota,capacity,expires_at from tenants join api_keys on tenant=id where id=$1",
               [r.tenant],
             )
           ).rows[0],
@@ -227,19 +230,13 @@ export async function server(worker = false) {
             )
           ).rows,
       );
-      a.post("/rotate", async (r) =>
-        tx(async (c) => {
-          const apiKey = key();
-          const changed = await c.query(
-            "update api_keys set hash=$1 where tenant=$2 and hash=$3",
-            [hash(apiKey), r.tenant, hash(String(r.headers["x-api-key"]))],
-          );
-          if (!changed.rowCount) fail(401, "Revoked");
-          await c.query(
-            "insert into audit(tenant,action) values($1,'rotate')",
-            [r.tenant],
-          );
-          return { apiKey };
+      const rotation = z.strictObject({
+        days: z.number().int().min(1).max(keyLifetime()).optional(),
+      });
+      a.post("/rotate", { schema: schema(rotation) }, async (r) =>
+        rotateKey(r.tenant, {
+          current: String(r.headers["x-api-key"]),
+          days: rotation.parse(r.body).days,
         }),
       );
       a.get("/endpoints", async (r) => {

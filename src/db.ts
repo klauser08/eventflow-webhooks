@@ -31,7 +31,7 @@ export async function migrate() {
     );
     if (!migration.rows[0].existing)
       await c.query(await readFile("migrations/001.sql", "utf8"));
-    for (const version of [2]) {
+    for (const version of [2, 3]) {
       if (
         !(await c.query("select 1 from migrations where version=$1", [version]))
           .rowCount
@@ -93,8 +93,11 @@ export async function tenant(name: string, quota = 250, capacity = 20000) {
       "with u as (insert into users(name) values($1) returning id) insert into tenants(owner_id,name,quota,capacity) select id,$1,$2,$3 from u returning id",
       [name, quota, capacity],
     );
-    await c.query("insert into api_keys values($1,$2)", [hash(apiKey), id]);
-    return { id, apiKey };
+    const result = await c.query(
+      "insert into api_keys(hash,tenant,expires_at) values($1,$2,now()+$3*interval '24 hours') returning expires_at",
+      [hash(apiKey), id, keyLifetime()],
+    );
+    return { id, apiKey, expires_at: result.rows[0].expires_at };
   });
 }
 export async function lock(c: Client, t: string) {
@@ -191,5 +194,43 @@ export function replay(t: string, ik: string, ids: string[], event?: string) {
       [t, JSON.stringify(selected)],
     );
     return selected;
+  });
+}
+
+export function keyLifetime() {
+  const days = setting("KEY_TTL_DAYS", 90);
+  if (days > 365) throw Error("KEY_TTL_DAYS must be 1–365");
+  return days;
+}
+export async function rotateKey(
+  id: string,
+  authorization: { current: string; days?: number } | { operator: true },
+) {
+  const max = keyLifetime();
+  const operator = "operator" in authorization;
+  const days = operator ? max : (authorization.days ?? max);
+  if (!Number.isInteger(days) || days < 1 || days > max)
+    fail(400, "Invalid key lifetime");
+  return tx(async (c) => {
+    const apiKey = key();
+    const result = await c.query(
+      `update api_keys set hash=$1,expires_at=clock_timestamp()+$2*interval '24 hours'
+where tenant=$3 and ($4::boolean or (hash=$5 and (expires_at is null or expires_at>clock_timestamp()))) returning expires_at`,
+      [
+        hash(apiKey),
+        days,
+        id,
+        operator,
+        operator ? null : hash(authorization.current),
+      ],
+    );
+    if (!result.rowCount) fail(401, "Invalid key");
+    const expires_at = result.rows[0].expires_at;
+    await c.query("insert into audit(tenant,action,details) values($1,$2,$3)", [
+      id,
+      operator ? "operator rotation" : "rotate",
+      { expires_at },
+    ]);
+    return { apiKey, expires_at };
   });
 }

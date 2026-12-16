@@ -8,6 +8,7 @@ import {
   hash,
   migrate,
   tenant,
+  rotateKey,
   route,
   tx,
   ingest,
@@ -379,11 +380,36 @@ test("commit, concurrent HTTP, recovery, DLQ, replay and authorization", async (
   expect(metrics).toContain('flow_seconds_count{kind="cycle"}');
   expect((await fetch(host + "/docs/json")).status).toBe(200);
   expect((await edit("endpoints/" + created.body.id)).status).toBe(200);
-  const rotated = await api("rotate", {});
+  expect((await api("rotate", { days: 0 })).status).toBe(400);
+  const rotated = await api("rotate", { days: 1 });
   expect((await api("tenant")).status).toBe(401);
   expect(
     (await api("tenant", undefined, "k", rotated.body.apiKey)).status,
   ).toBe(200);
+  const info = await db.query(
+    "select extract(epoch from expires_at-now())::int as seconds from api_keys where tenant=$1",
+    [t.id],
+  );
+  expect(info.rows[0].seconds).toBeGreaterThan(86300);
+  expect(info.rows[0].seconds).toBeLessThanOrEqual(86400);
+  await db.query("update api_keys set expires_at=now() where tenant=$1", [
+    t.id,
+  ]);
+  expect(
+    (await api("tenant", undefined, "k", rotated.body.apiKey)).status,
+  ).toBe(401);
+  await expect(
+    rotateKey(t.id, { current: rotated.body.apiKey }),
+  ).rejects.toMatchObject({ statusCode: 401 });
+  const replacement = await rotateKey(t.id, { operator: true });
+  expect((await api("tenant", undefined, "k", replacement.apiKey)).status).toBe(
+    200,
+  );
+  expect(
+    JSON.stringify(
+      (await api("audit", undefined, "k", replacement.apiKey)).body,
+    ),
+  ).not.toContain(replacement.apiKey);
   await sleep(500);
   codes.push(0);
   expect((await post(env.MOCK_URL!, secret, "id", "{}")).reason).toBe(
