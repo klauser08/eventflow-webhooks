@@ -1,0 +1,128 @@
+{
+  "title": "EventFlow | Throughput",
+  "uid": "eventflow-throughput",
+  "schemaVersion": 39,
+  "refresh": "10s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "title": "New events per second",
+      "id": 1,
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "flow"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(flow_actions_total{kind=\"accepted\"}[2m]))",
+          "refId": "A",
+          "legendFormat": "New events"
+        }
+      ]
+    },
+    {
+      "title": "Duplicate submissions per second",
+      "id": 2,
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "flow"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(flow_actions_total{kind=\"duplicate\"}[2m]))",
+          "refId": "A",
+          "legendFormat": "Duplicate submissions"
+        }
+      ]
+    },
+    {
+      "title": "Successful deliveries per second",
+      "id": 3,
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "flow"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(flow_actions_total{kind=\"SUCCEEDED\"}[2m]))",
+          "refId": "A",
+          "legendFormat": "Successful deliveries"
+        }
+      ]
+    },
+    {
+      "title": "Scheduled retries per second",
+      "id": 4,
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "flow"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(flow_actions_total{kind=\"RETRY_WAIT\"}[2m]))",
+          "refId": "A",
+          "legendFormat": "Scheduled retries"
+        }
+      ]
+    }
+  ]
+}

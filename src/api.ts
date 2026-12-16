@@ -116,6 +116,12 @@ export async function server(worker = false) {
     });
   });
   app.addHook("onResponse", async (req, rep) => {
+    if (
+      req.method === "POST" &&
+      req.routeOptions.url === "/v1/events" &&
+      rep.statusCode === 202
+    )
+      latency.observe({ kind: "ack" }, rep.elapsedTime / 1000);
     latency.observe({ kind: "api" }, rep.elapsedTime / 1000);
     app.log.info({
       route: req.routeOptions.url,

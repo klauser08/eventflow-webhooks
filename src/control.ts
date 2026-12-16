@@ -8,6 +8,9 @@ export const actions = new Counter({
   help: "Operations by outcome",
   labelNames: ["kind"],
 });
+// Expose zero rates before the first duplicate or retry.
+for (const kind of ["accepted", "duplicate", "SUCCEEDED", "RETRY_WAIT"])
+  actions.inc({ kind }, 0);
 export const latency = new Histogram({
   name: "flow_seconds",
   help: "Elapsed seconds",

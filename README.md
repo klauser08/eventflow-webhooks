@@ -104,3 +104,9 @@ See the [testing guide](docs/TESTING.md), [release checks](docs/VERIFICATION.md)
 ## Licensing
 
 No redistribution license has been selected for EventFlow. Dependencies retain their own licenses.
+
+## Grafana dashboards
+
+Sign in to Grafana with the generated admin credentials after sending test traffic. [Latency](http://localhost:3001/d/eventflow-latency) estimates p50, p95 and p99 from cumulative histograms across live instances. Acknowledgement covers HTTP 202 event submissions, including duplicates. Cycle time runs from routing or replay to a terminal outcome. Restarting a process resets its contributions.
+
+[Throughput](http://localhost:3001/d/eventflow-throughput) shows two-minute rates for new events, duplicate submissions, successful deliveries and retries. Wait for two Prometheus scrapes. Fan-out means delivery throughput can exceed ingestion. The [operations dashboard](http://localhost:3001/d/eventflow) covers backlog and health.

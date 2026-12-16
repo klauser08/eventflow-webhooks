@@ -373,9 +373,10 @@ test("commit, concurrent HTTP, recovery, DLQ, replay and authorization", async (
   const multi = await ingest(t.id, "multi", "order", {});
   await Promise.all([route(multi.id), route(multi.id)]);
   expect((await api("deliveries?event=" + multi.id)).body).toHaveLength(2);
-  expect(await (await fetch(host + "/metrics")).text()).toContain(
-    "flow_actions_total",
-  );
+  const metrics = await (await fetch(host + "/metrics")).text();
+  expect(metrics).toContain("flow_actions_total");
+  expect(metrics).toContain('flow_seconds_count{kind="ack"}');
+  expect(metrics).toContain('flow_seconds_count{kind="cycle"}');
   expect((await fetch(host + "/docs/json")).status).toBe(200);
   expect((await edit("endpoints/" + created.body.id)).status).toBe(200);
   const rotated = await api("rotate", {});
