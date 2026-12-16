@@ -60,6 +60,7 @@ try {
   await page.getByLabel("Search deliveries").fill("ORDER.PAID");
   await page.getByLabel("Delivery state").selectOption("SUCCEEDED");
   await button("Search").click();
+  await expect(page.locator(".line").first()).toContainText("order.paid");
   await expect(page.locator(".line")).toHaveCount(2);
   await button("Clear").click();
   await expect(page.locator(".line")).toHaveCount(4);
@@ -71,12 +72,17 @@ try {
   });
   await button("Inspect").first().click();
   await expect(page.locator("dialog")).toContainText("HTTP 204");
+  await expect(page.locator("dialog li")).toHaveCount(1);
   await button("Close ×").click();
   await button("Replay").first().click();
   await button("Dismiss").click();
   await drain();
   await button("Inspect").first().click();
-  await expect(page.locator("dialog")).toContainText('"cycle": 1');
+  await expect(page.locator("dialog")).toContainText("Cycle 1");
+  await expect(page.locator("dialog li")).toHaveCount(2);
+  await expect(page.locator("dialog li").last()).toContainText("Cycle 0");
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: "docs/screenshots/attempts.png" });
   await button("Close ×").click();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect
@@ -84,6 +90,10 @@ try {
       page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     )
     .toBe(true);
+  await page.screenshot({
+    path: "docs/screenshots/mobile.png",
+    fullPage: true,
+  });
   await button("Sign out").click();
   await expect(page.getByLabel("API key")).toHaveValue("");
   expect(errors).toEqual([]);

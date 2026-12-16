@@ -1,4 +1,4 @@
-import { test, expect, afterAll } from "vitest";
+import { test, expect, afterAll, beforeAll, afterEach } from "vitest";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -62,7 +62,6 @@ const receiver = createServer(async (req, res) => {
   res.writeHead(code).end();
 });
 afterAll(async () => {
-  for (const stop of stops) await stop();
   receiver.closeAllConnections();
   receiver.close();
   await q.close();
@@ -176,13 +175,41 @@ test("a lost transaction connection rolls back and the pool recovers", async () 
     (await db.query("select 1 from users where name=$1", [name])).rowCount,
   ).toBe(0);
 });
-test("commit, concurrent HTTP, recovery, DLQ, replay and authorization", async () => {
+let host: string;
+beforeAll(async () => {
   await Promise.all([migrate(), migrate()]);
   await migrate();
   await new Promise<void>((resolve) =>
     receiver.listen(Number(new URL(env.MOCK_URL!).port), "127.0.0.1", resolve),
   );
-  const host = await app.listen({ port: 0, host: "127.0.0.1" });
+  host = await app.listen({ port: 0, host: "127.0.0.1" });
+});
+const tenants: string[] = [];
+afterEach(async () => {
+  for (const stop of stops.splice(0)) await stop();
+  codes.length = 0;
+  signed = false;
+  secret = "";
+  for (const id of tenants.splice(0)) {
+    await tx(async (c) => {
+      const deliveries = "select id from deliveries where tenant=$1";
+      await c.query(
+        "delete from outbox where event in (select id from events where tenant=$1) or delivery in (" +
+          deliveries +
+          ")",
+        [id],
+      );
+      for (const table of ["attempts", "dead_letters"])
+        await c.query(
+          "delete from " + table + " where delivery in (" + deliveries + ")",
+          [id],
+        );
+      await c.query("delete from deliveries where tenant=$1", [id]);
+      await c.query("delete from events where tenant=$1", [id]);
+    });
+  }
+});
+async function fixture() {
   const t = await tenant("test", 1000),
     other = await tenant("other");
   async function api(path: string, data?: object, k = "key", token = t.apiKey) {
@@ -219,8 +246,38 @@ test("commit, concurrent HTTP, recovery, DLQ, replay and authorization", async (
       },
       body: JSON.stringify(data),
     });
+  tenants.push(t.id, other.id);
+  return { t, other, api, edit };
+}
+const ep = { url: env.MOCK_URL, types: ["order"], max_attempts: 3 };
+const data = { type: "order", payload: { a: 1, b: 2 } };
+
+async function routed() {
+  const client = await fixture();
+  const { api } = client;
+  const created = await api("endpoints", {
+    ...ep,
+    retry: { mode: "fixed", base_ms: 150 },
+  });
+  expect(created.status).toBe(201);
+  secret = created.body.secret;
+
+  const {
+    body: { id },
+  } = await api("events", data);
+  const abandoned = await db.connect();
+  await abandoned.query("begin");
+  await abandoned.query("update events set routed=now() where id=$1", [id]);
+  abandoned.release(true);
+  await Promise.all([route(id), route(id)]);
+  const rows = (await api("deliveries")).body;
+  expect(rows).toHaveLength(1);
+  const d = rows[0].id;
+  return { ...client, id, d, created };
+}
+test("endpoint validation, editing and tenant boundaries", async () => {
+  const { api, edit, other } = await fixture();
   expect((await edit("tenant", { name: "New name" })).status).toBe(200);
-  const ep = { url: env.MOCK_URL, types: ["order"], max_attempts: 3 };
   expect(
     (await api("endpoints", { ...ep, headers: { host: "test" } })).status,
   ).toBe(400);
@@ -254,7 +311,10 @@ test("commit, concurrent HTTP, recovery, DLQ, replay and authorization", async (
       .status,
   ).toBe(413);
   expect(JSON.stringify(await api("endpoints"))).not.toContain(secret);
-  const data = { type: "order", payload: { a: 1, b: 2 } };
+  expect((await edit("endpoints/" + created.body.id)).status).toBe(200);
+}, 45000);
+test("concurrent ingestion deduplicates despite stale cache hints", async () => {
+  const { t, other, api } = await fixture();
   const responses = await Promise.all(
     Array.from({ length: 100 }, () => api("events", data)),
   );
@@ -281,7 +341,12 @@ test("commit, concurrent HTTP, recovery, DLQ, replay and authorization", async (
   expect((await api("events/" + id, undefined, "k", other.apiKey)).status).toBe(
     404,
   );
-  expect((await api("rotate", {}, "k", "invalid")).status).toBe(401);
+}, 45000);
+test("a rolled-back outbox deletion and lost queue job are recoverable", async () => {
+  const { api } = await fixture();
+  const {
+    body: { id },
+  } = await api("events", data);
   await expect(
     tx(async (c) => {
       await c.query("delete from outbox where event=$1", [id]);
@@ -304,14 +369,10 @@ test("commit, concurrent HTTP, recovery, DLQ, replay and authorization", async (
   await sleep(250);
   await publish(q);
   expect(await q.getJob(id)).toBeTruthy();
-  const abandoned = await db.connect();
-  await abandoned.query("begin");
-  await abandoned.query("update events set routed=now() where id=$1", [id]);
-  abandoned.release(true);
-  await Promise.all([route(id), route(id)]);
-  const rows = (await api("deliveries")).body;
-  expect(rows).toHaveLength(1);
-  const d = rows[0].id;
+  await (await q.getJob(id))!.remove();
+}, 45000);
+test("delivery search respects tenant and literal filters", async () => {
+  const { api, id, d, created, other } = await routed();
   const filter = "deliveries?q=ORD&state=PENDING&endpoint=" + created.body.id;
   expect((await api(filter)).body[0].id).toBe(d);
   expect((await api(filter, undefined, "k", other.apiKey)).body).toHaveLength(
@@ -325,6 +386,9 @@ test("commit, concurrent HTTP, recovery, DLQ, replay and authorization", async (
   expect(
     (await api("deliveries/" + d, undefined, "k", other.apiKey)).status,
   ).toBe(404);
+}, 45000);
+test("expired leases fence stale results and reconciliation repairs retries", async () => {
+  const { api, d } = await routed();
   const work = (await Promise.all([claim(d), claim(d)])).filter(Boolean);
   expect(work).toHaveLength(1);
   expect(work[0]?.ep.retry).toEqual({ mode: "fixed", base_ms: 150 });
@@ -341,12 +405,18 @@ test("commit, concurrent HTTP, recovery, DLQ, replay and authorization", async (
   expect(
     (await db.query("select * from outbox where id=$1", [d])).rowCount,
   ).toBe(1);
-  codes.push(503);
+}, 45000);
+test("tenant capacity includes unrouted work", async () => {
   const limited = await tenant("small", 100, 32);
+  tenants.push(limited.id);
   await ingest(limited.id, "one", "order", {});
   await expect(ingest(limited.id, "two", "order", {})).rejects.toMatchObject({
     statusCode: 429,
   });
+}, 45000);
+test("signed delivery exhausts retries and replay preserves the attempt history", async () => {
+  const { api, d, other } = await routed();
+  codes.push(503, 503, 503);
   stops.push(startWorker(), startWorker());
   async function wait(state: string) {
     for (let i = 0; i < 150; i++) {
@@ -366,20 +436,27 @@ test("commit, concurrent HTTP, recovery, DLQ, replay and authorization", async (
   for (let i = 0; i < 2; i++)
     expect((await api("replays", { ids: [d] }, "r")).body.ids).toEqual([d]);
   expect((await wait("SUCCEEDED")).attempts).toHaveLength(5);
-  const empty = await ingest(t.id, "empty", "other", {});
-  await route(empty.id);
-  expect((await api("deliveries?event=" + empty.id)).body).toHaveLength(0);
-  expect((await api("audit")).body.length).toBeGreaterThan(1);
-  await api("endpoints", ep);
-  const multi = await ingest(t.id, "multi", "order", {});
-  await Promise.all([route(multi.id), route(multi.id)]);
-  expect((await api("deliveries?event=" + multi.id)).body).toHaveLength(2);
   const metrics = await (await fetch(host + "/metrics")).text();
   expect(metrics).toContain("flow_actions_total");
   expect(metrics).toContain('flow_seconds_count{kind="ack"}');
   expect(metrics).toContain('flow_seconds_count{kind="cycle"}');
   expect((await fetch(host + "/docs/json")).status).toBe(200);
-  expect((await edit("endpoints/" + created.body.id)).status).toBe(200);
+}, 45000);
+test("routing handles no subscribers and multiple matching endpoints", async () => {
+  const { api, t } = await fixture();
+  await api("endpoints", ep);
+  const empty = await ingest(t.id, "empty", "other", {});
+  await route(empty.id);
+  expect((await api("deliveries?event=" + empty.id)).body).toHaveLength(0);
+  expect((await api("audit")).body.length).toBeGreaterThan(0);
+  await api("endpoints", ep);
+  const multi = await ingest(t.id, "multi", "order", {});
+  await Promise.all([route(multi.id), route(multi.id)]);
+  expect((await api("deliveries?event=" + multi.id)).body).toHaveLength(2);
+}, 45000);
+test("expired keys cannot self-rotate and operator recovery is audited", async () => {
+  const { api, t } = await fixture();
+  expect((await api("rotate", {}, "k", "invalid")).status).toBe(401);
   expect((await api("rotate", { days: 0 })).status).toBe(400);
   const rotated = await api("rotate", { days: 1 });
   expect((await api("tenant")).status).toBe(401);
@@ -410,7 +487,9 @@ test("commit, concurrent HTTP, recovery, DLQ, replay and authorization", async (
       (await api("audit", undefined, "k", replacement.apiKey)).body,
     ),
   ).not.toContain(replacement.apiKey);
-  await sleep(500);
+}, 45000);
+test("a stalled receiver times out", async () => {
+  secret = randomUUID();
   codes.push(0);
   expect((await post(env.MOCK_URL!, secret, "id", "{}")).reason).toBe(
     "timeout",

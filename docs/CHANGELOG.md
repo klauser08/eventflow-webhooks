@@ -1,4 +1,15 @@
-# EventFlow 1.0 implementation report
+# EventFlow changelog
+
+## 1.1.0 · Delivery investigations
+
+- View event types, attempt counts and replay cycles on desktop and mobile. Inspect individual HTTP outcomes in a dialog with expandable JSON.
+- Include the event type in delivery list responses while preserving tenant filters.
+- Split the long integration scenario into ten focused tests with fresh tenant data. Verify both attempt cycles in Chromium.
+- Publish a captioned walkthrough, refreshed screenshots and public verification links.
+
+This first tagged release also includes the retry policies, dashboards, key expiration and crash recovery introduced after the initial public snapshot. Back up PostgreSQL and stop older services before applying migrations 002 and 003 through the [upgrade procedure](../README.md). Existing endpoint defaults and legacy keys remain valid.
+
+## 1.0 implementation report
 
 ## Bounded admission and 100k verification
 
