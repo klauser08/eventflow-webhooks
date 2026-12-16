@@ -19,6 +19,8 @@ node --env-file=.env.test node_modules/vitest/vitest.mjs run tests/integration.t
 node --env-file=.env.test tests/web.mjs
 ```
 
+Append `-t "delivery search"` to the Vitest command to run a single scenario. Use `--sequence.shuffle.tests --sequence.seed=241` to reproduce the shuffled check. Start with fresh test databases for each run.
+
 The Vitest integration suite starts Fastify, two worker instances and a real HTTP receiver. Tests cover concurrent migration and deduplication, transaction rollback, tenant isolation, endpoint controls, payload size, capacity, expiry fencing, a removed job, publication failure, rerouting after a disconnected transaction, retry and dead-letter history, signed delivery, timeout, replay, rotation, rate limiting, circuit ownership and stale probes. Forty parallel admissions contend for one probe. The web check requires the production build, binds port 17841 and checks server-rendered login HTML, tenant proxy, event creation and history, OpenAPI and metric text. For real browser interaction see the separate Playwright test below.
 
 ## Crash drill

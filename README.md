@@ -6,19 +6,27 @@ EventFlow delivers signed webhooks to multiple tenants' endpoints. A client can 
 
 **TypeScript · Fastify · PostgreSQL · Redis · BullMQ · Next.js · Docker Compose**
 
+[Watch the 38-second demo](https://github.com/klauser08/eventflow-webhooks/releases/download/v1.1.0/EventFlow-demo.mp4) · [Walkthrough](docs/WALKTHROUGH.md) · [Release checks](docs/VERIFICATION.md) · [Run locally](#start-locally-with-compose)
+
 ## What happens when a worker crashes?
 
 The API returns HTTP 202 only after PostgreSQL commits both the event and a record of the work still owed. Workers can rebuild the queue from SQL after Redis loses its data. If a worker crashes after the receiver processes a request, the receiver may see the same delivery ID twice. Receivers should deduplicate by that ID.
 
 | Test | Observed result |
 | --- | --- |
-| [100,000 submissions](docs/BENCHMARKS.md) | 100,000 distinct acknowledgements, 100,000 successful deliveries, zero HTTP errors and an empty outbox |
+| [100,000 submissions on c6c37f6](https://github.com/klauser08/eventflow-webhooks/actions/runs/49838828806) | 100,000 distinct acknowledgements, 100,000 successful deliveries, zero HTTP errors and an empty outbox |
 | [Concurrent retries](tests/integration.test.ts) | 100 requests with one idempotency key created one event and one initial routing task |
 | [Worker termination and Redis replacement](bench/results/crash.json) | Recovery in 7.48 seconds with two HTTP requests sharing one delivery ID |
 
 The load test used 20 clients, two in-process workers and a local mock receiver. [Run the benchmark](https://github.com/klauser08/eventflow-webhooks/actions/workflows/benchmark.yml) or inspect the [test harness](tests/bench.ts).
 
 ![Delivery console with four successful test deliveries](docs/screenshots/console.png)
+
+### Investigate a failed delivery
+
+Open **Dead letters**, inspect the HTTP results and fix the receiver before replaying. Replay keeps the delivery ID and starts a new cycle. Search **Deliveries** by type or ID to check the outcome. Summary counts cover the whole tenant even when a filter is active.
+
+[Attempt history](docs/screenshots/attempts.png) · [Mobile console](docs/screenshots/mobile.png)
 
 ## Architecture
 
@@ -91,9 +99,9 @@ A 202 confirms SQL commit. Fan-out reads active subscriptions at routing time. E
 
 ## Testing and trade-offs
 
-The first load test rejected 10,568 requests when the queue filled. The [admission controller](src/admission.ts) now waits for capacity before starting a SQL transaction. This eliminated rejections in the measured rerun while increasing p95 acknowledgement latency for the lighter tenant. Sustained overload can still return HTTP 503 with Retry-After.
+The instrumented baseline rejected 10,568 requests when the queue filled. The [admission controller](src/admission.ts) now waits for capacity before starting a SQL transaction. This eliminated rejections in the measured rerun while increasing p95 acknowledgement latency for the lighter tenant. Sustained overload can still return HTTP 503 with Retry-After.
 
-See the [testing guide](docs/TESTING.md), [release checks](docs/VERIFICATION.md) and [benchmark measurements](docs/BENCHMARKS.md). This repository is a standalone release snapshot. Historical measurements predate publication. The CI workflow tests this checkout against PostgreSQL 17, Redis 7 and the full Compose stack.
+See the [testing guide](docs/TESTING.md), [release checks](docs/VERIFICATION.md) and [benchmark measurements](docs/BENCHMARKS.md). The initial public commit contains a release snapshot. The report separates earlier measurements from later public runs. The CI workflow tests this checkout against PostgreSQL 17, Redis 7 and the full Compose stack.
 
 ## Engineering notes
 

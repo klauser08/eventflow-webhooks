@@ -1,18 +1,38 @@
 # Release verification
 
-## 100k release checks
+## EventFlow 1.1
+
+[Tagged release and evidence](https://github.com/klauser08/eventflow-webhooks/releases/tag/v1.1.0) · [Public CI](https://github.com/klauser08/eventflow-webhooks/actions/workflows/ci.yml) · [Benchmark workflow](https://github.com/klauser08/eventflow-webhooks/actions/workflows/benchmark.yml)
+
+| Check | Coverage |
+|---|---|
+| 7 unit tests | Canonicalization, signing, destination checks, retry classification and delays |
+| 13 integration tests | Live SQL, Redis and HTTP. Separate fixtures for ingestion, recovery, routing, filtering, capacity, replay, timeout and credential handling |
+| Browser | Login, endpoint creation and editing, four events, search, replay history, mobile layout and logout |
+| Monitoring | Three Grafana dashboards with 14 panels and 18 PromQL queries. Checks include numeric samples, provisioning, datasource access and Chromium rendering |
+| Recovery | Interrupt processes and replace Redis, then test two workers repairing a 20-event batch after ten test outbox rows are removed |
+
+Local checks used PostgreSQL 17.12 and Redis 5.0.14.1 on Windows. Compose uses Redis 7. Backup and restore preserved both pending obligations and signing key decryption. The shuffled test run used seed 241. The k6 runs recorded zero HTTP failures across 1,000 unique submissions, 100 duplicates of one request and 3,601 steady submissions over 120 seconds. The duplicate run produced one successful delivery.
+
+For the prior build see [CI on c6c37f6](https://github.com/klauser08/eventflow-webhooks/actions/runs/49838775477) and [100,000-event reconciliation](https://github.com/klauser08/eventflow-webhooks/actions/runs/49838828806). Controlled tests do not establish production capacity or exactly-once delivery.
+
+## Historical results before publication
+
+The following checks describe older builds with fewer tests and a single dashboard.
+
+### 100k release checks
 
 The release benchmark and full CI both ran with the PostgreSQL disconnect guard. The benchmark verified 100,000 accepted events, 100,000 successful deliveries and 100,000 distinct receiver IDs. Both tenants reconciled with zero HTTP errors and an empty outbox. See [the measurements](BENCHMARKS.md) and [raw results](../bench/results/actions-release.json).
 
 CI passed six unit tests and four integration tests, including loss of a checked-out PostgreSQL client. Compose verified PostgreSQL 17.12, Redis 7.4.12, two workers, the browser flow, Prometheus and Grafana.
 
-## Ubuntu and Docker Compose
+### Ubuntu and Docker Compose
 
 The Compose checks passed on GitHub Actions. The validation job ran the TypeScript and lint checks, unit and integration tests, production build, HTTP smoke test and dependency audit. The Compose job built the Docker image, ran the migration and started the service stack with PostgreSQL 17.12, Redis 7.4.12 and two healthy workers.
 
 Chrome exercised the application through the containerized web proxy. Prometheus reported three healthy targets. Grafana 12.1.0 returned the provisioned dashboard and forwarded a query to Prometheus. Chromium found all eight panel titles and a chart canvas. The first immediate query had no samples for the two rate panels. The updated check waits up to 90 seconds for finite values across all panels and validates the expected number of workers.
 
-## Windows native run
+### Windows native run
 
 The repeat run used Node 24.22.3, PostgreSQL 17.12, Redis 5.0.14.1, Fastify, BullMQ, Chrome, Prometheus 3.5.0 and k6 2.4.0. Services used isolated loopback ports. The original performance reports used the earlier database version documented in BENCHMARKS.md.
 
@@ -28,7 +48,7 @@ The repeat run used Node 24.22.3, PostgreSQL 17.12, Redis 5.0.14.1, Fastify, Bul
 | Monitoring | Live Prometheus scraped API and worker every two seconds. Both reported up. All eight Grafana PromQL targets returned series. [Query results](../bench/results/prometheus.json) |
 | Deployment files | Docker Compose 5.8.1 parsed all nine services. A separate GitHub Actions job is configured to start two workers, run Chrome and check dashboard provisioning and the Grafana datasource proxy |
 
-## Local verification boundary
+### Local verification boundary
 
 Docker Engine was unavailable. Windows Subsystem for Linux is not installed. The Compose CLI could parse configuration but could not connect to the engine named pipe. The container stack was therefore tested separately on GitHub Actions. Windows Application Control blocked the downloaded Redis 7.4.11 and Grafana 12.1.0 executables. Redis 5 triggered BullMQ's recommendation to upgrade to 6.2 or later. Prometheus used loopback targets in place of container DNS. The panel query checks do not establish that Grafana renders the dashboard.
 

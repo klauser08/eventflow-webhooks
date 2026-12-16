@@ -1,8 +1,16 @@
 # EventFlow benchmark results
 
-These measurements were collected before publication. The JSON reports omit private run and commit identifiers. The baseline predates the admission fix. This checkout reproduces the current workload with the fix enabled.
+## Public runs
 
-## Release check with the PostgreSQL disconnect guard
+The [strict run on c6c37f6](https://github.com/klauser08/eventflow-webhooks/actions/runs/49838828806) accepted 100,000 single submissions at 214.89 events per second and drained in 468.57 seconds. The mock received 100,000 requests with 100,000 distinct delivery IDs. Both tenants reconciled with zero outstanding work. The [previous public run](https://github.com/klauser08/eventflow-webhooks/actions/runs/49834950594) also reconciled every event.
+
+The harness uses 20 clients, two in-process workers and a local mock. Compare reliability counts before comparing timings across hosted machines. See [release assets](https://github.com/klauser08/eventflow-webhooks/releases) for measurements tied to tagged builds.
+
+## Historical results before publication
+
+The remaining measurements predate publication. Historical JSON omits private commit and run IDs. The original baseline predates the admission fix.
+
+### Release check with the PostgreSQL disconnect guard
 
 The strict rerun sent 100,000 requests once each. All received HTTP 202. The benchmark matched the acknowledged ID set to the committed, routed events and the successful delivery ID set to the mock receiver's observations. The receiver counted 100,000 requests with 100,000 distinct IDs. No outbox work remained.
 
@@ -15,7 +23,7 @@ The runner accepted 190.57 events per second over 524.74 seconds and finished dr
 
 The workflow now writes the result directly to a file so a failing Node process fails the step even if it produced a report. It also rejects an empty file. The summary step runs even on failure.
 
-## 100,000 requests on GitHub Actions
+### 100,000 requests on GitHub Actions
 
 The strict run returned 100,000 HTTP 202 responses from 100,000 single submissions. PostgreSQL held 100,000 distinct events and 100,000 successful deliveries. The mock counted exactly 100,000 requests and 100,000 distinct delivery IDs. Every stored event ID matched an acknowledged ID, every delivery ID matched a receiver observation and the outbox drained to zero.
 
@@ -34,23 +42,23 @@ The strict run returned 100,000 HTTP 202 responses from 100,000 single submissio
 
 The trade-off was visible in the smaller tenant's HTTP p95, which rose by about 46 ms. The new gate spent 1,963 intervals entering a paused state. It waited before accepting work, without retrying HTTP requests. The two runs used different GitHub-hosted two-core machines. The baseline ran on AMD EPYC and the follow-up on Intel Xeon. Treat timing differences as observations from one trial per build. [Baseline JSON](../bench/results/actions-before.json) and [fixed JSON](../bench/results/actions-after.json) include machine details, counts and latency distributions.
 
-### Failure mechanism
+#### Failure mechanism
 
 The earlier Windows trial recorded 4,305 responses with status 503 and no response bodies. Its exact breakdown cannot be reconstructed. The instrumented Actions baseline reproduced the failure mechanism. All 10,568 rejections carried the API's Queue saturated reason. The previous API rejected each new submission immediately when Redis showed at least 10,000 waiting jobs. Rejections occurred before the database transaction. A single event can require both routing and delivery jobs. Publication previously submitted whole batches even with only a few free slots.
 
 The fix keeps MAX_QUEUE at 10,000. Each API instance coalesces concurrent pressure checks, measures both Redis depth and ready PostgreSQL work and waits in arrival order at an earlier threshold. Publishers clip batches to remaining space and complete publication by matching task ID and claim token. Sustained overload can still return a bounded 503 with Retry-After. [Configuration](SYSTEM_DESIGN.md) describes the limits.
 
-### Reproduce the comparison
+#### Reproduce the comparison
 
 Use the **100k delivery benchmark** workflow on a clean runner with the default strict setting. From a trusted checkout with GitHub CLI access run `gh workflow run benchmark.yml --ref main -f observe=false`. The workflow writes JSON to the Actions summary and log. The historical baseline used observe=true to allow rejections while still requiring every acceptance to reconcile. Its successful job status alone does not mean every request was accepted.
 
 Both runs used PostgreSQL 17.12 and Redis 7.4.12, Node 24.22.3, 20 clients, two in-process workers, 90/10 tenant traffic, one subscriber per event, a 256-character field, endpoint concurrency 16, a 20-minute drain deadline and the same per-tenant capacity. The benchmark checks fsync, synchronous_commit and full_page_writes before sending. All three were on in both runs. Strict mode fails on a rejected request, an unmatched ID, an unfinished event, a failed delivery, pending outbox work or unexpected receiver count. Use an isolated database and Redis because the final outbox check is global.
 
-## Historical Windows results
+### Historical Windows results
 
 The 100,000-request run returned 95,695 acknowledgements and 4,305 HTTP 503 responses. PostgreSQL contained 95,695 distinct events, 95,695 logical deliveries and 95,695 successes for those tenants at drain. The receiver counted 95,695 requests. No count discrepancy was observed among accepted events. This is one run and cannot establish a general zero-loss guarantee. The queue peaked at a sampled 10,058 jobs and p95 completion time exceeded 65 seconds. The earlier harness grouped 503s by status, so it cannot prove the reason for every rejection.
 
-## EventFlow trials
+### EventFlow trials
 
 Two worker instances in one Node process, 20 concurrent HTTP clients and two tenants at 90/10 traffic. One endpoint per tenant and a 256-character ASCII field unless noted. The local receiver returns 204. Endpoint limit 4 is the default. Times include the local network stack. Terminal latency uses committed event row time to delivery completion. Acknowledgement percentiles cover accepted HTTP responses.
 
@@ -70,7 +78,7 @@ Increasing endpoint concurrency from 4 to 16 reduced median total time from 8.17
 
 In the sustained trial p50/p95/p99 acknowledgement latency was 92.94/129.76/154.27 ms for heavy traffic and 50.68/70.42/88.18 ms for light traffic. Both tenants waited in the shared backlog. The observed light-tenant acknowledgement advantage did not protect terminal latency. The Node process reported 275.84 user CPU seconds, 134.22 system CPU seconds and approximately 377 MiB RSS at the end. This excludes the database and Redis and is not peak system memory.
 
-## Reproduction
+### Reproduction
 
 [Raw JSON](../bench/results) include additional percentiles, durations, sample queue depth, CPU, RSS and host metadata. Percentile arrays are p50, p95 and p99 in milliseconds. Acknowledgement arrays list heavy then light. Windows 10.0.26300, Intel Core Ultra 5 225H, 14 logical CPUs reported, 16.64 GB RAM, Node 24.22.3, PostgreSQL reporting 19.0, Redis 5.0.14.1. PostgreSQL used ordinary commit settings. These are local development figures. Builds and other tasks overlapped portions of the larger runs.
 
@@ -86,7 +94,7 @@ Follow [testing setup](TESTING.md). Stop other workers and the mock. Use the def
 
 The drain deadline starts with ingestion. Compare accepted counts with event, delivery and terminal totals before interpreting results. The optional k6 driver accepts URL, KEY, RUN, CLIENTS, N and BYTES. Set a unique RUN for each trial. Set DUPLICATE=1 to reuse a key. The follow-up validation installed k6 2.4.0. See the additional measurements below.
 
-## k6 release measurements
+### k6 release measurements
 
 A separate native run used k6 2.4.0, Node 24, PostgreSQL 17.12 and Redis 5.0.14.1 with the optional idempotency hint enabled. The first two checks used a 5,000 requests/s tenant with no subscribers to isolate ingestion. The final check used a new tenant, two separate worker processes on the same host, one subscribed mock endpoint and a 256-character payload field. The benchmark uses HTTP 202 as its acceptance check. Database queries after drain supplied the event and delivery counts.
 
